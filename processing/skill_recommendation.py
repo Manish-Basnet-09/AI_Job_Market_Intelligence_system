@@ -168,6 +168,44 @@ class SkillRecommender:
             "career_path": self.get_career_path_recommendations(user_skills, predicted_job, postings_df, salaries_df)
         }
 
+    def get_jobs_for_skills(self, user_skills: List[str], postings_df: pd.DataFrame,
+                            top_n: int = 10) -> List[Dict[str, object]]:
+        """Recommend jobs matching user-provided skills."""
+        if "skills" not in postings_df.columns or "job_title" not in postings_df.columns:
+            return []
+
+        user_lower = {s.strip().lower() for s in user_skills if s and isinstance(s, str)}
+        if not user_lower:
+            return []
+
+        # Calculate matches per posting
+        def count_matches(skills_list):
+            if isinstance(skills_list, list):
+                return sum(1 for s in skills_list if s.strip().lower() in user_lower)
+            return 0
+
+        matches = postings_df.copy()
+        matches["match_count"] = matches["skills"].apply(count_matches)
+        matches = matches[matches["match_count"] > 0]
+
+        if matches.empty:
+            return []
+
+        # Aggregate by job title and score by total matched skills and occurrences
+        agg = (
+            matches.groupby("job_title")
+            .agg(
+                postings_count=("match_count", "count"),
+                total_skill_matches=("match_count", "sum"),
+            )
+            .reset_index()
+        )
+
+        agg["match_score"] = agg["total_skill_matches"] / agg["postings_count"]
+        agg = agg.sort_values(["match_score", "postings_count"], ascending=False).head(top_n)
+
+        return agg.to_dict(orient="records")
+
 
 # Global recommender instance
 recommender = SkillRecommender()

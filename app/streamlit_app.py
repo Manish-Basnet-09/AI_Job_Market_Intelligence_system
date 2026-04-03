@@ -32,6 +32,7 @@ try:
         recommend_skills,
         parse_user_skills,
     )
+    from processing.skill_recommendation import recommender, recommend_skills_enhanced
     HAS_LOCAL = True
 except ImportError:
     HAS_LOCAL = False
@@ -465,8 +466,13 @@ elif page == "🎯 Skill Recommender":
             st.stop()
 
         user_skills = parse_user_skills(user_input)
-        market_top = get_top_skills(post_df["skills"], top_n=50)["skill"].tolist() if "skills" in post_df.columns else []
-        recs = recommend_skills(user_skills, market_top, top_n=top_n)
+
+        # Use enhanced recommender data (includes predicted job and missing skills)
+        enhanced = recommend_skills_enhanced(user_skills, user_input, post_df, sal_df, top_n=top_n)
+        recs = [i["skill"] for i in enhanced.get("recommendations", [])]
+
+        # Job recommendations based on provided skills
+        job_recs = recommender.get_jobs_for_skills(user_skills, post_df, top_n=10)
 
         st.markdown("---")
         lcol, rcol = st.columns(2)
@@ -476,6 +482,9 @@ elif page == "🎯 Skill Recommender":
             badges = " ".join(f'<span class="skill-badge">{s}</span>' for s in user_skills)
             st.markdown(badges, unsafe_allow_html=True)
 
+            st.markdown("#### 🎯 Predicted Best-Fit Job")
+            st.write(f"**{enhanced.get('predicted_job','Unknown')}** (confidence {enhanced.get('prediction_confidence',0):.2f})")
+
         with rcol:
             st.markdown("#### 🔥 Recommended Skills to Learn")
             if recs:
@@ -483,6 +492,15 @@ elif page == "🎯 Skill Recommender":
                 st.markdown(badges2, unsafe_allow_html=True)
             else:
                 st.success("🎉 Great — you already have all the top market skills!")
+
+        # Job recommendations panel
+        st.markdown("---")
+        st.markdown("#### 🧩 Recommended Jobs for Your Skills")
+        if job_recs:
+            job_table = pd.DataFrame(job_recs)
+            st.dataframe(job_table.rename(columns={"job_title": "Job Title", "postings_count": "Job Postings with Skill Match", "total_skill_matches": "Total Matched Skills", "match_score": "Match Score"}), height=280)
+        else:
+            st.info("No job roles found that match your current skill set. Try broader skills or add related skills.")
 
         # Bar chart of recommendations ranked by market demand
         if recs and "skills" in post_df.columns:
@@ -505,6 +523,7 @@ elif page == "🎯 Skill Recommender":
 
         # Skill gap summary
         st.markdown("---")
+        market_top = all_top["skill"].tolist() if "all_top" in locals() else (get_top_skills(post_df["skills"], top_n=50)["skill"].tolist() if "skills" in post_df.columns else [])
         total_market = len(market_top)
         user_coverage = len([s for s in user_skills if s in market_top])
         pct = round(user_coverage / total_market * 100, 1) if total_market else 0
