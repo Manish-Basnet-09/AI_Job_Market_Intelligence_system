@@ -13,7 +13,7 @@ import sys
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
-
+DATA_DIR = os.path.join(ROOT_DIR, "data")
 import pandas as pd
 
 from processing.preprocess import clean_salaries, clean_postings, load_salaries, load_postings
@@ -25,8 +25,8 @@ from processing.skill_extraction import extract_skills_batch
 # ---------------------------------------------------------------------------
 
 def load_and_clean_all(
-    salaries_path: str = "data/salaries.csv",
-    postings_path: str = "data/postings.csv",
+    salaries_path: str = os.path.join(DATA_DIR, "salaries.csv"),
+    postings_path: str = os.path.join(DATA_DIR, "postings.csv"),
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Load and clean both datasets.
@@ -100,8 +100,8 @@ def merge_on_title(
 
 
 def build_master_df(
-    salaries_path: str = "data/salaries.csv",
-    postings_path: str = "data/postings.csv",
+     salaries_path: str = os.path.join(DATA_DIR, "salaries.csv"),
+    postings_path: str = os.path.join(DATA_DIR, "postings.csv"),
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
     Full pipeline: load → clean → enrich → merge.
@@ -114,7 +114,7 @@ def build_master_df(
     import os
     
     # Try to load pre-processed postings with skills already extracted
-    postings_with_skills_path = "data/postings_with_skills.csv"
+    postings_with_skills_path = os.path.join(DATA_DIR, "postings_with_skills.csv")
     if os.path.exists(postings_with_skills_path):
         sal = clean_salaries(load_salaries(salaries_path))
         post = pd.read_csv(postings_with_skills_path)
